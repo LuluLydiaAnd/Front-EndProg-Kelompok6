@@ -22,7 +22,12 @@ export async function GET(req: Request) {
         ...(jenis ? { jenis } : {}),
         ...(kategori ? { kategori } : {}),
       },
+
       orderBy: { createdAt: "desc" },
+      
+      include: {
+        _count: { select: { likes: true, komentar: true } },
+      },
     });
 
     return NextResponse.json(data);
