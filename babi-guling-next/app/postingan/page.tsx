@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import InteractionButtons from "@/components/InteractionButtons";
 
 type KategoriPostingan =
   | "Promotions"
@@ -16,6 +17,7 @@ type PostinganItem = {
   image: string;
   kategori?: KategoriPostingan;
   createdAt?: string;
+  _count?: { likes: number; komentar: number };
 };
 
 const filterKategori: { value: "ALL" | KategoriPostingan; label: string }[] = [
@@ -144,6 +146,15 @@ export default function PostinganPage() {
                   >
                     Baca Selengkapnya
                   </button>
+
+                  {/* like, komentar, dan favorit dari fitur user */}
+                  <div className="mt-3">
+                    <InteractionButtons
+                      target={{ kontenId: item.id }}
+                      likeCount={item._count?.likes ?? 0}
+                      commentCount={item._count?.komentar ?? 0}
+                    />
+                  </div>
                 </div>
               </div>
             </div>
