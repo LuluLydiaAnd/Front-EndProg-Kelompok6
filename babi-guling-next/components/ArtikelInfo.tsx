@@ -1,16 +1,19 @@
 "use client";
 
+// import hook react, komponen gambar, dan file css module
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import InteractionButtons from "@/components/InteractionButtons";
 import styles from "./ArtikelInfo.module.css";
 
+// tipe kategori yang digunakan pada postingan
 type KategoriPostingan =
   | "Promotions"
   | "Reccomendation"
   | "Informations"
   | "Other";
 
+// struktur data postingan yang diterima dari api
 type Postingan = {
   id: number;
   title: string;
@@ -21,11 +24,14 @@ type Postingan = {
   _count?: { likes: number; komentar: number };
 };
 
+// komponen untuk menampilkan daftar artikel dan informasi
 export default function ArtikelInfo() {
+  // menyimpan data postingan, status loading, dan pesan error
   const [postingan, setPostingan] = useState<Postingan[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  // mengambil data postingan saat komponen pertama kali ditampilkan
   useEffect(() => {
     async function getPostingan() {
       try {
@@ -44,6 +50,7 @@ export default function ArtikelInfo() {
         console.error("Error mengambil postingan:", error);
         setError("Postingan belum dapat dimuat.");
       } finally {
+        // menghentikan status loading setelah proses selesai
         setLoading(false);
       }
     }
@@ -51,6 +58,7 @@ export default function ArtikelInfo() {
     getPostingan();
   }, []);
 
+  // mengubah tanggal menjadi format indonesia
   function formatTanggal(tanggal: string) {
     return new Date(tanggal).toLocaleDateString("id-ID", {
       day: "numeric",
@@ -59,6 +67,7 @@ export default function ArtikelInfo() {
     });
   }
 
+  // mengubah nilai kategori menjadi nama yang ditampilkan
   function formatKategori(kategori: KategoriPostingan) {
     const namaKategori: Record<KategoriPostingan, string> = {
       Promotions: "Promosi",
@@ -71,8 +80,10 @@ export default function ArtikelInfo() {
   }
 
   return (
+    // section artikel yang ditampilkan pada halaman
     <section id="postingan" className={styles.artikelSection}>
       <div className="container">
+        {/* judul dan deskripsi section artikel */}
         <div className={styles.sectionHeader}>
           <p className={styles.eyebrow}>Kabar dan Cerita Kami</p>
 
@@ -86,6 +97,7 @@ export default function ArtikelInfo() {
           </p>
         </div>
 
+        {/* menampilkan kondisi sesuai status pengambilan data */}
         {loading ? (
           <div className={styles.message}>Memuat artikel</div>
         ) : error ? (
@@ -95,9 +107,11 @@ export default function ArtikelInfo() {
             Belum ada artikel atau informasi yang tersedia.
           </div>
         ) : (
+          // menampilkan setiap postingan dalam bentuk kartu
           <div className={styles.articleGrid}>
             {postingan.map((post) => (
               <article key={post.id} className={styles.articleCard}>
+                {/* menampilkan gambar atau placeholder jika gambar kosong */}
                 <div className={styles.imageWrapper}>
                   {post.image ? (
                     <Image
@@ -116,6 +130,7 @@ export default function ArtikelInfo() {
                   )}
                 </div>
 
+                {/* menampilkan kategori, tanggal, judul, dan deskripsi */}
                 <div className={styles.articleContent}>
                   <div className={styles.articleMeta}>
                     <span className={styles.articleCategory}>

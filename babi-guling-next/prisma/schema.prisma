@@ -127,6 +127,16 @@ model Favorit {
   @@unique([userId, kontenId])
 }
 
+model PasswordReset {
+  id        Int      @id @default(autoincrement())
+  email     String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([email])
+}
+
 model FaqFeedback {
   id         Int      @id @default(autoincrement())
   faqId      Int // id pertanyaan di lib/faqData.ts

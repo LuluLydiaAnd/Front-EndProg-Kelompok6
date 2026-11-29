@@ -31,6 +31,7 @@ function labelKategori(kategori?: string) {
   return found?.label || "Informasi";
 }
 
+// menampilkan halaman artikel postingan
 export default function PostinganPage() {
   const [items, setItems] = useState<PostinganItem[]>([]);
   const [selectedKategori, setSelectedKategori] = useState<"ALL" | KategoriPostingan>("ALL");

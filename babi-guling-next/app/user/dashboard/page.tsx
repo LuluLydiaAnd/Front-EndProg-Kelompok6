@@ -39,7 +39,6 @@ function formatDate(date: Date) {
 export default function UserDashboardPage() {
   const user = useSessionUser();
   const userId = user?.id;
-
   const [summary, setSummary] = useState<Summary | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -48,6 +47,7 @@ export default function UserDashboardPage() {
     if (!userId) return;
     let active = true;
 
+  
     getUserSummary(userId)
       .then((data) => {
         if (active) setSummary(data);
@@ -66,7 +66,8 @@ export default function UserDashboardPage() {
     setReloadKey(reloadKey + 1);
   }
 
-  if (!user) return null;
+  // mengarahkan pengguna jika belum login atau yang login adalah admin
+  if (!user || user.role === "admin") return null;
 
   const stats = [
     { label: "Like", value: summary?.likeCount ?? 0, desc: "Total like kamu", icon: "bx bxs-heart" },

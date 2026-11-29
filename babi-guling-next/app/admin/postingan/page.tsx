@@ -1,6 +1,9 @@
 import AdminCrud from "@/components/AdminCrud";
 
-export default function AdminPostinganPage() {
+
+// nampilin halaman admin untuk mengelola postingan artikel
+export default function KelolaPostinganPage() {
+
   return (
     <AdminCrud
       storageKey="postingan"

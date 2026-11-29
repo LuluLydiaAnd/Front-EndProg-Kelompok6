@@ -1,24 +1,29 @@
 "use client";
 
+// import hook react, tipe form, gambar, link, dan navigasi
 import { useEffect, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { fotoGaleriAwal, type KategoriGaleri } from "@/lib/galeriData";
 
+// tipe kategori yang tersedia untuk postingan
 type KategoriPostingan =
   | "Promotions"
   | "Reccomendation"
   | "Informations"
   | "Other";
 
+// struktur data untuk setiap item
 type Item = {
   id: number;
   title: string;
   description: string;
   image: string;
-  kategori?: KategoriPostingan;
+  kategori?: KategoriPostingan | KategoriGaleri;
 };
 
+// properti yang bisa diatur saat menggunakan komponen
 type Props = {
   storageKey: string;
   apiEndpoint?: string;
@@ -32,6 +37,10 @@ type Props = {
   showCategory?: boolean;
 };
 
+// tipe popup yang digunakan dalam pengelolaan data
+type PopupType = "success" | "delete" | "error" | "confirm";
+
+// daftar kategori beserta nama yang ditampilkan
 const daftarKategori: {
   value: KategoriPostingan;
   label: string;
@@ -42,6 +51,7 @@ const daftarKategori: {
   { value: "Other", label: "Lainnya" },
 ];
 
+// mengubah nilai kategori menjadi nama yang ditampilkan
 function namaKategori(kategori?: string) {
   const hasil = daftarKategori.find(
     (item) => item.value === kategori
@@ -50,6 +60,7 @@ function namaKategori(kategori?: string) {
   return hasil?.label || "Informasi";
 }
 
+// komponen utama untuk tambah, edit, dan hapus data
 export default function AdminCrud({
   storageKey,
   apiEndpoint,
@@ -64,29 +75,68 @@ export default function AdminCrud({
 }: Props) {
   const router = useRouter();
 
+  // menyimpan daftar data, dari localstorage jika tidak menggunakan api
   const [items, setItems] = useState<Item[]>(() => {
     if (typeof window === "undefined" || apiEndpoint) return [];
 
     try {
-      return JSON.parse(
-        localStorage.getItem(storageKey) || "[]"
-      ) as Item[];
+      const dataTersimpan = localStorage.getItem(storageKey);
+
+      if (dataTersimpan !== null) {
+        const data = JSON.parse(dataTersimpan) as Item[];
+
+        if (data.length > 0 || storageKey !== "babi-guling-galeri") {
+          return data;
+        }
+      }
+
+      if (storageKey === "babi-guling-galeri") {
+        localStorage.setItem(
+          storageKey,
+          JSON.stringify(fotoGaleriAwal)
+        );
+
+        return fotoGaleriAwal;
+      }
+
+      return [];
     } catch {
       return [];
     }
   });
 
+  // menyimpan id data yang sedang diedit dan file gambar yang dipilih
   const [editingId, setEditingId] = useState<number | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
 
-  const [form, setForm] = useState({
+  // mengatur tampilan dan isi pesan popup
+  const [popup, setPopup] = useState<{
+    show: boolean;
+    message: string;
+    type: PopupType;
+  }>({
+    show: false,
+    message: "",
+    type: "success",
+  });
+
+  // menyimpan id data yang akan dihapus
+  const [deleteTarget, setDeleteTarget] = useState<number | null>(null);
+
+  // menyimpan nilai input pada form
+  const [form, setForm] = useState<{
+    title: string;
+    description: string;
+    image: string;
+    kategori: KategoriPostingan | KategoriGaleri;
+  }>({
     title: "",
     description: "",
     image: "",
-    kategori: "Informations" as KategoriPostingan,
+    kategori: "Informations",
   });
 
-  // Memeriksa hak akses admin
+  // memeriksa hak akses admin
   useEffect(() => {
     const user = JSON.parse(
       sessionStorage.getItem("user") || "null"
@@ -97,7 +147,7 @@ export default function AdminCrud({
     }
   }, [router]);
 
-  // Mengambil data dari API
+  // mengambil data dari api jika endpoint tersedia
   useEffect(() => {
     if (!apiEndpoint) return;
 
@@ -108,20 +158,29 @@ export default function AdminCrud({
         });
 
         if (!response.ok) {
-          throw new Error("Gagal mengambil data");
+          throw new Error("Gagal mengambil data.");
         }
 
         const data = await response.json();
         setItems(data);
       } catch (error) {
         console.error("Gagal mengambil data:", error);
-        alert("Gagal mengambil data.");
+
+        setPopup({
+          show: true,
+          message:
+            error instanceof Error
+              ? error.message
+              : "Gagal mengambil data.",
+          type: "error",
+        });
       }
     }
 
     getItems();
   }, [apiEndpoint]);
 
+  // memperbarui daftar data dan menyimpan ke localstorage jika diperlukan
   function saveItems(updated: Item[]) {
     setItems(updated);
 
@@ -130,6 +189,7 @@ export default function AdminCrud({
     }
   }
 
+  // memproses form untuk menambah atau memperbarui data
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
@@ -138,8 +198,13 @@ export default function AdminCrud({
 
     if (!cleanTitle || !cleanDescription) return;
 
+    // membatasi ukuran gambar maksimal 5 mb
     if (uploadImage && imageFile && imageFile.size > 5 * 1024 * 1024) {
-      alert("Ukuran foto maksimal 5 MB.");
+      setPopup({
+        show: true,
+        message: "Ukuran foto maksimal 5 MB.",
+        type: "error",
+      });
       return;
     }
 
@@ -147,6 +212,7 @@ export default function AdminCrud({
       if (apiEndpoint) {
         let response: Response;
 
+        // mengirim data menggunakan formdata jika gambar diunggah sebagai file
         if (uploadImage) {
           const formData = new FormData();
 
@@ -170,6 +236,7 @@ export default function AdminCrud({
             body: formData,
           });
         } else {
+          // mengirim data dalam format json jika tidak mengunggah file
           response = await fetch(apiEndpoint, {
             method: editingId !== null ? "PUT" : "POST",
             headers: {
@@ -185,13 +252,23 @@ export default function AdminCrud({
           });
         }
 
+        // menampilkan pesan jika api gagal menyimpan data
         if (!response.ok) {
-          const errorData = await response.json();
-          throw new Error(errorData.message || "Gagal menyimpan data");
+          let errorMessage = "Gagal menyimpan data. Silakan coba lagi.";
+
+          try {
+            const errorData = await response.json();
+            errorMessage = errorData.message || errorMessage;
+          } catch {
+            // gunakan pesan default jika respons bukan json.
+          }
+
+          throw new Error(errorMessage);
         }
 
         const savedItem: Item = await response.json();
 
+        // memperbarui data yang diedit atau menambahkan data baru ke daftar
         if (editingId !== null) {
           setItems((prev) =>
             prev.map((item) =>
@@ -202,6 +279,7 @@ export default function AdminCrud({
           setItems((prev) => [savedItem, ...prev]);
         }
       } else {
+        // mengelola data secara lokal jika tidak menggunakan api
         if (editingId !== null) {
           saveItems(
             items.map((item) =>
@@ -228,18 +306,32 @@ export default function AdminCrud({
         }
       }
 
+      // menampilkan pesan sesuai hasil penyimpanan
+      setPopup({
+        show: true,
+        message:
+          editingId !== null
+            ? "Data berhasil diperbarui!"
+            : "Data berhasil ditambahkan!",
+        type: "success",
+      });
+
       resetForm();
     } catch (error) {
       console.error("Gagal menyimpan data:", error);
 
-      alert(
-        error instanceof Error
-          ? error.message
-          : "Gagal menyimpan data. Silakan coba lagi."
-      );
+      setPopup({
+        show: true,
+        message:
+          error instanceof Error
+            ? error.message
+            : "Gagal menyimpan data. Silakan coba lagi.",
+        type: "error",
+      });
     }
   }
 
+  // mengosongkan form dan mengakhiri mode edit
   function resetForm() {
     setForm({
       title: "",
@@ -252,6 +344,7 @@ export default function AdminCrud({
     setEditingId(null);
   }
 
+  // mengisi form dengan data yang dipilih untuk diedit
   function handleEdit(item: Item) {
     setForm({
       title: item.title,
@@ -263,16 +356,29 @@ export default function AdminCrud({
     setImageFile(null);
     setEditingId(item.id);
 
+    // mengarahkan tampilan kembali ke bagian atas halaman
     window.scrollTo({
       top: 0,
       behavior: "smooth",
     });
   }
 
-  async function handleDelete(id: number) {
-    if (!window.confirm("Yakin mau menghapus data ini?")) {
-      return;
-    }
+  // menampilkan popup konfirmasi sebelum menghapus
+  function handleDelete(id: number) {
+    setDeleteTarget(id);
+
+    setPopup({
+      show: true,
+      message: "Yakin mau menghapus data ini?",
+      type: "confirm",
+    });
+  }
+
+  // menghapus data setelah pengguna menekan tombol hapus
+  async function confirmDelete() {
+    if (deleteTarget === null) return;
+
+    const id = deleteTarget;
 
     try {
       if (apiEndpoint) {
@@ -284,51 +390,87 @@ export default function AdminCrud({
           body: JSON.stringify({ id }),
         });
 
+        // memeriksa apakah api berhasil menghapus data
         if (!response.ok) {
-          const errorData = await response.json();
-          throw new Error(errorData.message || "Gagal menghapus data");
+          let errorMessage = "Gagal menghapus data.";
+
+          try {
+            const errorData = await response.json();
+            errorMessage = errorData.message || errorMessage;
+          } catch {
+            // gunakan pesan default jika respons bukan json.
+          }
+
+          throw new Error(errorMessage);
         }
 
-        setItems((prev) =>
-          prev.filter((item) => item.id !== id)
-        );
+        setItems((prev) => prev.filter((item) => item.id !== id));
       } else {
+        // menghapus data dari daftar lokal
         saveItems(items.filter((item) => item.id !== id));
       }
 
+      // mengosongkan form jika data yang dihapus sedang diedit
       if (editingId === id) {
         resetForm();
       }
+
+      setDeleteTarget(null);
+
+      setPopup({
+        show: true,
+        message: "Data berhasil dihapus!",
+        type: "delete",
+      });
     } catch (error) {
       console.error("Gagal menghapus data:", error);
 
-      alert(
-        error instanceof Error
-          ? error.message
-          : "Gagal menghapus data."
-      );
+      setDeleteTarget(null);
+
+      setPopup({
+        show: true,
+        message:
+          error instanceof Error
+            ? error.message
+            : "Gagal menghapus data.",
+        type: "error",
+      });
     }
   }
 
- 
+  // menutup popup dan membersihkan target penghapusan
+  function closePopup() {
+    setPopup({
+      show: false,
+      message: "",
+      type: "success",
+    });
+
+    setDeleteTarget(null);
+  }
+
   return (
     <main className="admin-page admin-crud-page py-5">
+      {/* tautan untuk kembali ke dashboard admin */}
       <Link href="/admin" className="admin-menu-link admin-crud-back">
         <i className="bx bx-arrow-back"></i>
         Kembali ke Dashboard
       </Link>
 
+      {/* judul dan deskripsi halaman pengelolaan */}
       <div className="admin-welcome admin-crud-welcome">
         <div>
           <span className="admin-eyebrow">PENGELOLAAN WEBSITE</span>
           <h1>{title}</h1>
           <p>{description}</p>
         </div>
+
         <div className="admin-crud-welcome-icon">
           <i className={showCategory ? "bx bx-news" : "bx bx-images"}></i>
         </div>
       </div>
 
+      {/* form untuk menambah atau mengedit data */}
       <div className="admin-crud-panel admin-crud-form">
         <div className="admin-crud-form-heading">
           <div>
@@ -338,6 +480,7 @@ export default function AdminCrud({
             <h2>{editingId !== null ? "Edit Data" : "Tambah Data"}</h2>
             <p>Lengkapi informasi berikut untuk mengelola konten website.</p>
           </div>
+
           <div className="admin-crud-form-icon">
             <i className="bx bx-edit-alt"></i>
           </div>
@@ -345,6 +488,7 @@ export default function AdminCrud({
 
         <form onSubmit={handleSubmit}>
           <div className="admin-crud-fields">
+            {/* input untuk judul data */}
             <div className="admin-crud-field">
               <label className="form-label">{titleLabel}</label>
               <input
@@ -358,6 +502,7 @@ export default function AdminCrud({
               />
             </div>
 
+            {/* pilihan kategori jika fitur kategori diaktifkan */}
             {showCategory && (
               <div className="admin-crud-field">
                 <label className="form-label">Kategori Postingan</label>
@@ -381,6 +526,7 @@ export default function AdminCrud({
               </div>
             )}
 
+            {/* input untuk deskripsi data */}
             <div className="admin-crud-field admin-crud-field-wide">
               <label className="form-label">{descriptionLabel}</label>
               <textarea
@@ -395,6 +541,7 @@ export default function AdminCrud({
               />
             </div>
 
+            {/* input gambar bisa berupa unggahan file atau url */}
             {showImage && (
               <div className="admin-crud-field admin-crud-field-wide">
                 <label className="form-label">{imageLabel}</label>
@@ -415,6 +562,7 @@ export default function AdminCrud({
                       Format JPG, JPEG, PNG, atau WebP. Maksimal 5 MB.
                     </small>
 
+                    {/* menampilkan nama file yang dipilih */}
                     {imageFile && (
                       <p className="admin-crud-file-name">
                         <i className="bx bx-image"></i>
@@ -422,6 +570,7 @@ export default function AdminCrud({
                       </p>
                     )}
 
+                    {/* menampilkan gambar lama saat mengedit data */}
                     {editingId !== null && form.image && !imageFile && (
                       <div className="admin-crud-current-image">
                         <Image
@@ -431,6 +580,7 @@ export default function AdminCrud({
                           height={130}
                           unoptimized
                         />
+
                         <div>
                           <strong>Foto saat ini</strong>
                           <small>Pilih foto baru jika ingin menggantinya.</small>
@@ -453,6 +603,7 @@ export default function AdminCrud({
             )}
           </div>
 
+          {/* tombol untuk menyimpan data atau membatalkan edit */}
           <div className="admin-crud-form-actions">
             <button className="btn btn-danger" type="submit">
               <i className="bx bx-save"></i>
@@ -472,14 +623,17 @@ export default function AdminCrud({
         </form>
       </div>
 
+      {/* judul dan jumlah data yang tersimpan */}
       <div className="admin-crud-list-heading">
         <div>
           <span className="admin-eyebrow">KONTEN WEBSITE</span>
           <h2 className="admin-section-title">Daftar Data</h2>
         </div>
+
         <span className="admin-count">{items.length} data</span>
       </div>
 
+      {/* menampilkan pesan jika belum ada data */}
       {items.length === 0 ? (
         <div className="admin-empty admin-crud-empty">
           <i className="bx bx-folder-open"></i>
@@ -487,9 +641,11 @@ export default function AdminCrud({
           <p>Gunakan form di atas untuk menambahkan data baru.</p>
         </div>
       ) : (
+        // menampilkan setiap data dalam bentuk kartu
         <div className="admin-crud-grid">
           {items.map((item) => (
             <div className="admin-crud-item admin-crud-card" key={item.id}>
+              {/* menampilkan gambar jika tersedia */}
               {showImage && item.image && (
                 <div className="admin-crud-image-wrapper">
                   <Image
@@ -504,6 +660,7 @@ export default function AdminCrud({
               )}
 
               <div className="admin-crud-card-content">
+                {/* menampilkan kategori pada kartu postingan */}
                 {showCategory && (
                   <span className="badge bg-warning text-dark admin-crud-category">
                     {namaKategori(item.kategori)}
@@ -514,6 +671,7 @@ export default function AdminCrud({
                 <p>{item.description}</p>
               </div>
 
+              {/* tombol untuk mengedit atau menghapus data */}
               <div className="admin-crud-card-actions">
                 <button
                   className="btn btn-sm btn-outline-light"
@@ -533,6 +691,62 @@ export default function AdminCrud({
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* popup custom untuk berhasil, gagal, dan konfirmasi hapus */}
+      {popup.show && (
+        <div className="admin-popup-overlay">
+          <div
+            className={`admin-popup ${
+              popup.type === "success" ? "success" : "delete"
+            }`}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="admin-popup-title"
+          >
+            <div className="admin-popup-icon">
+              <i
+                className={`bx ${
+                  popup.type === "confirm"
+                    ? "bx-help-circle"
+                    : popup.type === "error"
+                      ? "bx-error-circle"
+                      : "bx-check"
+                }`}
+              ></i>
+            </div>
+
+            {/* judul popup menyesuaikan jenis pesan */}
+            <h3 id="admin-popup-title">
+              {popup.type === "confirm"
+                ? "Hapus Data?"
+                : popup.type === "error"
+                  ? "Gagal!"
+                  : popup.type === "delete"
+                    ? "Terhapus!"
+                    : "Berhasil!"}
+            </h3>
+
+            <p>{popup.message}</p>
+
+            {/* tombol popup berbeda untuk konfirmasi dan pesan biasa */}
+            {popup.type === "confirm" ? (
+              <div className="admin-popup-actions">
+                <button type="button" onClick={closePopup}>
+                  Batal
+                </button>
+
+                <button type="button" onClick={confirmDelete}>
+                  Hapus
+                </button>
+              </div>
+            ) : (
+              <button type="button" onClick={closePopup}>
+                OK
+              </button>
+            )}
+          </div>
         </div>
       )}
     </main>
