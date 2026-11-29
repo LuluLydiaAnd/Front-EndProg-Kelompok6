@@ -108,6 +108,14 @@ export default function AdminCrud({
   // menyimpan id data yang sedang diedit dan file gambar yang dipilih
   const [editingId, setEditingId] = useState<number | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string>("");
+
+  // Membuat URL preview sementara saat admin memilih foto baru
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
 
   // mengatur tampilan dan isi pesan popup
   const [popup, setPopup] = useState<{
@@ -354,6 +362,7 @@ export default function AdminCrud({
     });
 
     setImageFile(null);
+    setPreviewUrl("");
     setEditingId(item.id);
 
     // mengarahkan tampilan kembali ke bagian atas halaman
@@ -555,6 +564,7 @@ export default function AdminCrud({
                       onChange={(e) => {
                         const file = e.target.files?.[0] || null;
                         setImageFile(file);
+                        setPreviewUrl(file ? URL.createObjectURL(file) : "");
                       }}
                     />
 
@@ -563,13 +573,23 @@ export default function AdminCrud({
                     </small>
 
                     {/* menampilkan nama file yang dipilih */}
-                    {imageFile && (
-                      <p className="admin-crud-file-name">
-                        <i className="bx bx-image"></i>
-                        {imageFile.name}
-                      </p>
+                   {/* menampilkan preview foto yang dipilih sebelum diupload */}
+                    {imageFile && previewUrl && (
+                      <div className="admin-crud-current-image mt-2">
+                        <Image
+                          src={previewUrl}
+                          alt="Preview foto"
+                          width={200}
+                          height={130}
+                          style={{ objectFit: "cover", borderRadius: "8px" }}
+                          unoptimized
+                        />
+                        <div>
+                          <strong>Preview foto baru</strong>
+                          <small className="d-block">{imageFile.name}</small>
+                        </div>
+                      </div>
                     )}
-
                     {/* menampilkan gambar lama saat mengedit data */}
                     {editingId !== null && form.image && !imageFile && (
                       <div className="admin-crud-current-image">

@@ -36,6 +36,9 @@ export default function PostinganPage() {
   const [items, setItems] = useState<PostinganItem[]>([]);
   const [selectedKategori, setSelectedKategori] = useState<"ALL" | KategoriPostingan>("ALL");
   const [loading, setLoading] = useState(true);
+  const [activePost, setActivePost] = useState<PostinganItem | null>(null);
+
+
 
   useEffect(() => {
     async function getPostingan() {
@@ -112,17 +115,106 @@ export default function PostinganPage() {
                   />
                 )}
                 <div className="card-body d-flex flex-column">
-                  <div className="mb-2">
+                  <div className="d-flex justify-content-between align-items-center mb-2">
                     <span className="badge bg-warning text-dark">
                       {labelKategori(item.kategori)}
                     </span>
+                 {item.createdAt && (
+                      <small className="text-secondary">
+                        {new Date(item.createdAt).toLocaleDateString("id-ID")}
+                      </small>
+                    )}
                   </div>
                   <h5 className="card-title fw-bold">{item.title}</h5>
-                  <p className="card-text text-secondary">{item.description}</p>
+                  <p
+                    className="card-text text-secondary flex-grow-1"
+                    style={{
+                      display: "-webkit-box",
+                      WebkitLineClamp: 3,
+                      WebkitBoxOrient: "vertical",
+                      overflow: "hidden",
+                    }}
+                  >
+                    {item.description}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setActivePost(item)}
+                    className="btn btn-sm btn-outline-danger mt-2 align-self-start"
+                  >
+                    Baca Selengkapnya
+                  </button>
                 </div>
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Popup / Modal Baca Selengkapnya */}
+      {activePost && (
+        <div
+          onClick={() => setActivePost(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            backgroundColor: "rgba(0,0,0,0.65)",
+            zIndex: 1050,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "16px",
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white text-dark rounded shadow-lg p-4"
+            style={{ maxWidth: "680px", width: "100%", maxHeight: "85vh", overflowY: "auto" }}
+          >
+            <div className="d-flex justify-content-between align-items-center mb-3">
+              <span className="badge bg-warning text-dark">
+                {labelKategori(activePost.kategori)}
+              </span>
+              <button
+                type="button"
+                className="btn-close"
+                onClick={() => setActivePost(null)}
+                aria-label="Tutup"
+              />
+            </div>
+            {activePost.image && (
+              <Image
+                src={activePost.image}
+                alt={activePost.title}
+                width={680}
+                height={380}
+                className="w-100 rounded mb-3"
+                style={{ maxHeight: "320px", objectFit: "cover" }}
+                unoptimized
+              />
+            )}
+            <h3 className="fw-bold mb-1">{activePost.title}</h3>
+            {activePost.createdAt && (
+              <small className="text-secondary d-block mb-3">
+                Diposting pada{" "}
+                {new Date(activePost.createdAt).toLocaleDateString("id-ID", {
+                  day: "numeric",
+                  month: "long",
+                  year: "numeric",
+                })}
+              </small>
+            )}
+            <p style={{ whiteSpace: "pre-line" }}>{activePost.description}</p>
+            <div className="text-end mt-3">
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
+                onClick={() => setActivePost(null)}
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </main>
